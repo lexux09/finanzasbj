@@ -877,7 +877,7 @@ function renderDashboard() {
   const sB=cuentas.filter(c=>c.moneda==='R$').reduce((s,c)=>s+c.saldo,0);
   const saldoProyB=+(sB-pendB).toFixed(2);
 
-  function metricCards(sym,{tI,tR,tG,tP,pend,fian,saldo,saldoProy},{ingTT='',gasTT=''}={}){
+  function metricCards(sym,{tI,tR,tG,tP,pend,fian,saldo,saldoProy},{ingTT='',gasTT='',proyTT=''}={}){
     const pendI=+(tI-tR).toFixed(2);
     const pendG=+(tG-tP).toFixed(2);
     const pct=tG>0?Math.min(100,Math.round(tP/tG*100)):100;
@@ -906,8 +906,7 @@ function renderDashboard() {
         <div class="m-val">${sym}${fmtN(saldo)}</div>
         <div class="m-sub">Saldo manual</div>
       </div>`,
-      proyCard:`<div class="metric">
-        <div class="m-lbl">Saldo proyectado</div>
+      proyCard:`<div class="metric">${proyTT?`<div class="mtt-popup">${proyTT}</div>`:''}<div class="m-lbl">Saldo proyectado</div>
         <div class="m-val ${saldoProy<0?'negative':'positive'}">${sym}${fmtN(saldoProy)}</div>
         <div class="m-sub">Saldo − pendientes</div>
       </div>`
@@ -927,26 +926,38 @@ function renderDashboard() {
 
   // Build tooltip HTML for each metric card
   function ttR(name,val,cls=''){return`<div style="display:flex;justify-content:space-between;gap:14px;padding:1px 0;border-bottom:1px solid var(--border)"><span style="color:var(--text2)">${name}</span><span${cls?' class="'+cls+'"':''}>${val}</span></div>`;}
-  // EUR income tooltip
-  const ingEUR_tt=d.ingresos.filter(i=>i.moneda==='€').map(i=>{const p=+(i.total-i.recibido).toFixed(2);return ttR(i.name,`€${fmtN(i.total)}`,p<=0?'positive':i.recibido>0?'amber':'');}).join('');
+
+  // EUR income tooltip — sorted highest to lowest
+  const ingEUR_items=d.ingresos.filter(i=>i.moneda==='€').map(i=>{const p=+(i.total-i.recibido).toFixed(2);return{v:i.total,h:ttR(i.name,`€${fmtN(i.total)}`,p<=0?'positive':i.recibido>0?'amber':'')};}).sort((a,b)=>b.v-a.v);
+  const ingEUR_tt=ingEUR_items.map(x=>x.h).join('');
   const ingEUR_ttH=`<b style="font-size:10px;color:var(--text3);display:block;margin-bottom:4px">Ingresos €</b>${ingEUR_tt||'<span style="color:var(--text3)">Sin ingresos</span>'}`;
-  // EUR gastos tooltip (regular + cuotas + TC + fianzas)
-  const gasEUR_tt=[
-    ...vis.map(g=>{const p=+(g.total-Math.min(g.pagado,g.total)).toFixed(2);return ttR(g.name,`€${fmtN(g.total)}`,p<=0?'positive':g.pagado>0?'amber':'');}),
-    ...activeCuotas.filter(c=>c.cuenta!=='Banco do Brasil').map(c=>ttR(c.name+` (${c.cuotasPag}/${c.totalCuotas})`,`€${fmtN(c.cuotasPag>=c.totalCuotas?(c.pagadoEnLiquidacion??c.cuota):c.cuota)}/mes`,cuotaMesPagada(c)?'positive':'')),
-    tcRow?ttR('Aqua Crédito TC',`€${fmtN(tcRow.total)}`,'amber'):'',
-    ...activeFianzas.filter(f=>f.moneda!=='R$').map(f=>ttR(f.nombre+' (fianza)',`€${fmtN(f.importe)}`,'amber')),
-  ].join('');
+
+  // EUR gastos tooltip — sorted highest to lowest; TC blanco/verde según estado
+  const gasEUR_items=[
+    ...vis.map(g=>{const p=+(g.total-Math.min(g.pagado,g.total)).toFixed(2);return{v:g.total,h:ttR(g.name,`€${fmtN(g.total)}`,p<=0?'positive':g.pagado>0?'amber':'')};}),
+    ...activeCuotas.filter(c=>c.cuenta!=='Banco do Brasil').map(c=>{const v=c.cuotasPag>=c.totalCuotas?(c.pagadoEnLiquidacion??c.cuota):c.cuota;return{v,h:ttR(c.name+` (${c.cuotasPag}/${c.totalCuotas})`,`€${fmtN(v)}/mes`,cuotaMesPagada(c)?'positive':'')};}),
+    tcRow?{v:tcRow.total,h:ttR('Aqua Crédito TC',`€${fmtN(tcRow.total)}`,tcRow.pagado>=tcRow.total?'positive':'')}:null,
+    ...activeFianzas.filter(f=>f.moneda!=='R$').map(f=>({v:f.importe,h:ttR(f.nombre+' (fianza)',`€${fmtN(f.importe)}`,'amber')})),
+  ].filter(Boolean).sort((a,b)=>b.v-a.v);
+  const gasEUR_tt=gasEUR_items.map(x=>x.h).join('');
   const gasEUR_ttH=`<b style="font-size:10px;color:var(--text3);display:block;margin-bottom:4px">Gastos €</b>${gasEUR_tt||'<span style="color:var(--text3)">Sin gastos</span>'}`;
-  // BRL income tooltip
-  const ingBRL_tt=d.ingresos.filter(i=>i.moneda==='R$').map(i=>{const p=+(i.total-i.recibido).toFixed(2);return ttR(i.name,`R$${fmtN(i.total)}`,p<=0?'positive':i.recibido>0?'amber':'');}).join('');
+
+  // BRL income tooltip — sorted highest to lowest
+  const ingBRL_items=d.ingresos.filter(i=>i.moneda==='R$').map(i=>{const p=+(i.total-i.recibido).toFixed(2);return{v:i.total,h:ttR(i.name,`R$${fmtN(i.total)}`,p<=0?'positive':i.recibido>0?'amber':'')};}).sort((a,b)=>b.v-a.v);
+  const ingBRL_tt=ingBRL_items.map(x=>x.h).join('');
   const ingBRL_ttH=`<b style="font-size:10px;color:var(--text3);display:block;margin-bottom:4px">Ingresos R$</b>${ingBRL_tt||'<span style="color:var(--text3)">Sin ingresos</span>'}`;
-  // BRL gastos tooltip
-  const gasBRL_tt=d.gastosREAL.map(g=>{const p=+(g.total-Math.min(g.pagado,g.total)).toFixed(2);return ttR(g.name,`R$${fmtN(g.total)}`,p<=0?'positive':g.pagado>0?'amber':'');}).join('');
+
+  // BRL gastos tooltip — sorted highest to lowest
+  const gasBRL_items=d.gastosREAL.map(g=>{const p=+(g.total-Math.min(g.pagado,g.total)).toFixed(2);return{v:g.total,h:ttR(g.name,`R$${fmtN(g.total)}`,p<=0?'positive':g.pagado>0?'amber':'')};}).sort((a,b)=>b.v-a.v);
+  const gasBRL_tt=gasBRL_items.map(x=>x.h).join('');
   const gasBRL_ttH=`<b style="font-size:10px;color:var(--text3);display:block;margin-bottom:4px">Gastos R$</b>${gasBRL_tt||'<span style="color:var(--text3)">Sin gastos</span>'}`;
 
-  const mE=metricCards('€',{tI:tIE,tR:tRE,tG:tGE,tP:tPE,pend:pendE,fian:tFianE,saldo:sE,saldoProy:saldoProyE},{ingTT:ingEUR_ttH,gasTT:gasEUR_ttH});
-  const mB=metricCards('R$',{tI:tIB,tR:tRB,tG:tGB,tP:tPB,pend:pendB,fian:tFianB,saldo:sB,saldoProy:saldoProyB},{ingTT:ingBRL_ttH,gasTT:gasBRL_ttH});
+  // Saldo proyectado tooltips
+  const proyEUR_tt=`${ttR('Saldo cuentas',`€${fmtN(sE)}`)}${ttR('− Pendiente pagos',`€${fmtN(pendE)}`,'negative')}${ttR('= Proyectado',`€${fmtN(saldoProyE)}`,saldoProyE<0?'negative':'positive')}`;
+  const proyBRL_tt=`${ttR('Saldo cuentas',`R$${fmtN(sB)}`)}${ttR('− Pendiente pagos',`R$${fmtN(pendB)}`,'negative')}${ttR('= Proyectado',`R$${fmtN(saldoProyB)}`,saldoProyB<0?'negative':'positive')}`;
+
+  const mE=metricCards('€',{tI:tIE,tR:tRE,tG:tGE,tP:tPE,pend:pendE,fian:tFianE,saldo:sE,saldoProy:saldoProyE},{ingTT:ingEUR_ttH,gasTT:gasEUR_ttH,proyTT:proyEUR_tt});
+  const mB=metricCards('R$',{tI:tIB,tR:tRB,tG:tGB,tP:tPB,pend:pendB,fian:tFianB,saldo:sB,saldoProy:saldoProyB},{ingTT:ingBRL_ttH,gasTT:gasBRL_ttH,proyTT:proyBRL_tt});
   document.getElementById('page-dashboard').innerHTML=`
     <div class="page-title">Resumen — ${MN[currentMonth]}</div>
     <div class="curr-grid">
@@ -966,7 +977,39 @@ function renderDashboard() {
     ${cuentasEUR.length||cuentasBRL.length?`<div class="panel-grid" style="margin-top:4px">
       <div>${cuentasEUR.length?`<div class="sep">Cuentas €</div><div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:8px;margin-bottom:8px">${cuentasMini(cuentasEUR,'€')}</div>`:'&nbsp;'}</div>
       <div>${cuentasBRL.length?`<div class="sep">Cuentas R$</div><div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:8px;margin-bottom:8px">${cuentasMini(cuentasBRL,'R$')}</div>`:''}</div>
-    </div>`:''}`
+    </div>`:''}
+    ${(()=>{
+      const dot=(c)=>`<span style="display:inline-block;width:7px;height:7px;border-radius:50%;margin-right:5px;vertical-align:middle;background:var(--${c})"></span>`;
+      const lines=[];
+      const cuotasActE=activeCuotas.filter(c=>c.cuenta!=='Banco do Brasil');
+      const totalCuotasMesE=cuotasActE.reduce((s,c)=>s+(c.cuotasPag>=c.totalCuotas?(c.pagadoEnLiquidacion??c.cuota):c.cuota),0);
+      const ahorroE=+(tIE-tGE).toFixed(2);
+      const tasaGastoE=tIE>0?Math.round(tGE/tIE*100):null;
+      const ingPendE=+(tIE-tRE).toFixed(2);
+      if(tIE>0||tGE>0){
+        lines.push(`<div style="font-size:10px;color:var(--text3);font-weight:600;margin-bottom:2px;text-transform:uppercase;letter-spacing:.04em">Euros €</div>`);
+        lines.push(`${dot(ahorroE>=0?'green':'red')}<b>Balance:</b> ${ahorroE>=0?'Superávit':'Déficit'} de <span class="${ahorroE>=0?'positive':'negative'}">${ahorroE>=0?'+':''}€${fmtN(ahorroE)}</span>${tasaGastoE!==null?` — gastos = ${tasaGastoE}% de ingresos`:''}`);
+        if(pendE>0) lines.push(`${dot('red')}<b>Pagos pendientes:</b> <span class="negative">€${fmtN(pendE)}</span>${ingPendE>0?` · por cobrar: €${fmtN(ingPendE)}`:''}`);
+        else lines.push(`${dot('green')}<b>Pagos:</b> todos los gastos del mes pagados${ingPendE>0?` · por cobrar: <span style="color:var(--amber)">€${fmtN(ingPendE)}</span>`:''}`);
+        lines.push(`${dot(saldoProyE<0?'red':saldoProyE<tGE*0.5?'amber':'green')}<b>Saldo proyectado:</b> <span class="${saldoProyE<0?'negative':'positive'}">€${fmtN(saldoProyE)}</span> (€${fmtN(sE)} en cuentas − €${fmtN(pendE)} pendiente)`);
+        if(totalCuotasMesE>0) lines.push(`${dot('blue')}<b>Cuotas mensuales:</b> €${fmtN(totalCuotasMesE)} en ${cuotasActE.length} financiamiento${cuotasActE.length>1?'s':''}`);
+        if(tcRow&&tcRow.total>0) lines.push(`${dot(tcRow.pagado>=tcRow.total?'green':'amber')}<b>Tarjeta Aqua TC:</b> €${fmtN(tcRow.total)} · ${tcRow.pagado>=tcRow.total?'pagada este mes':'pendiente de pago'}`);
+        if(tFianE>0) lines.push(`${dot('amber')}<b>Fianzas comprometidas:</b> €${fmtN(tFianE)}`);
+      }
+      const ahorroB=+(tIB-tGB).toFixed(2);
+      const tasaGastoB=tIB>0?Math.round(tGB/tIB*100):null;
+      if(tIB>0||tGB>0){
+        if(lines.length) lines.push(`<div style="margin:6px 0 2px;border-top:1px solid var(--border)"></div>`);
+        lines.push(`<div style="font-size:10px;color:var(--text3);font-weight:600;margin-bottom:2px;text-transform:uppercase;letter-spacing:.04em">Reales R$</div>`);
+        lines.push(`${dot(ahorroB>=0?'green':'red')}<b>Balance:</b> ${ahorroB>=0?'Superávit':'Déficit'} de <span class="${ahorroB>=0?'positive':'negative'}">${ahorroB>=0?'+':''}R$${fmtN(ahorroB)}</span>${tasaGastoB!==null?` — gastos = ${tasaGastoB}% de ingresos`:''}`);
+        if(pendB>0) lines.push(`${dot('red')}<b>Pagos pendientes:</b> <span class="negative">R$${fmtN(pendB)}</span>`);
+        else lines.push(`${dot('green')}<b>Pagos:</b> todos los gastos del mes pagados`);
+        lines.push(`${dot(saldoProyB<0?'red':saldoProyB<tGB*0.5?'amber':'green')}<b>Saldo proyectado:</b> <span class="${saldoProyB<0?'negative':'positive'}">R$${fmtN(saldoProyB)}</span> (R$${fmtN(sB)} en cuentas − R$${fmtN(pendB)} pendiente)`);
+        if(tFianB>0) lines.push(`${dot('amber')}<b>Fianzas comprometidas:</b> R$${fmtN(tFianB)}`);
+      }
+      if(!lines.length) return '';
+      return `<div style="margin-top:10px"><div class="sep" style="margin-bottom:8px">Evaluación financiera — ${MN[currentMonth]}</div><div class="card" style="font-size:11.5px;line-height:2">${lines.join('<br>')}</div></div>`;
+    })()}`
 }
 
 
