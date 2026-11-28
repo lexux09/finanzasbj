@@ -201,6 +201,9 @@ body{font-family:'DM Sans','Segoe UI',sans-serif;background:var(--bg);color:var(
         <span class="mlbl" id="year-label" style="color:var(--text3)">2026</span>
         <button onclick="changeYear(1)">&#8594;</button>
       </div>
+      <div class="month-nav" style="flex:none;padding:8px 10px">
+        <button onclick="goToday()" title="Ir al mes actual" style="width:auto;padding:0 8px;font-size:10px;font-weight:600;color:var(--blue);border-color:var(--blue)">HOY</button>
+      </div>
     </div>
     <nav class="nav-items">
       <div class="nav-item active" onclick="showPage('dashboard',this)">&#9634; Resumen</div>
@@ -436,6 +439,38 @@ function seedNewYearFromDec(dec) {
     fixIng.forEach(i=>DATA[m].ingresos.push({...deepClone(i), tipo:'fijo', recibido:0}));
     updateTCRow(DATA, m);
   }
+}
+// Reconcilia los gastos FIJOS del año cargado contra diciembre del año anterior.
+// Elimina fijos huérfanos (existen en el año nuevo pero ya no en diciembre previo, pagado=0).
+// Añade fijos faltantes (existen en diciembre pero faltan en algún mes del año nuevo).
+function reconcileFixedFromDec(prevDec) {
+  if (!prevDec) return false;
+  const prevFixEUR=prevDec.gastosEUR.filter(g=>(g.tipo==='fijo'||g.tc)&&!g.isTCRow);
+  const prevFixBRL=prevDec.gastosREAL.filter(g=>g.tipo==='fijo');
+  const prevFixIng=prevDec.ingresos.filter(i=>i.tipo==='fijo');
+  const setEUR=new Set(prevFixEUR.map(g=>g.name));
+  const setBRL=new Set(prevFixBRL.map(g=>g.name));
+  const setIng=new Set(prevFixIng.map(i=>i.name));
+  let changed=false;
+  for(let m=0;m<12;m++){
+    if(!DATA[m]) continue;
+    // Eliminar huérfanos sin pagar
+    const e0=DATA[m].gastosEUR.length;
+    DATA[m].gastosEUR=DATA[m].gastosEUR.filter(g=>!((g.tipo==='fijo'||g.tc)&&!g.isTCRow&&!setEUR.has(g.name)&&g.pagado===0));
+    if(DATA[m].gastosEUR.length!==e0) changed=true;
+    const b0=DATA[m].gastosREAL.length;
+    DATA[m].gastosREAL=DATA[m].gastosREAL.filter(g=>!(g.tipo==='fijo'&&!setBRL.has(g.name)&&g.pagado===0));
+    if(DATA[m].gastosREAL.length!==b0) changed=true;
+    const i0=DATA[m].ingresos.length;
+    DATA[m].ingresos=DATA[m].ingresos.filter(i=>!(i.tipo==='fijo'&&!setIng.has(i.name)&&i.recibido===0));
+    if(DATA[m].ingresos.length!==i0) changed=true;
+    // Añadir fijos que faltan
+    prevFixEUR.forEach(g=>{if(!DATA[m].gastosEUR.find(x=>x.name===g.name)){DATA[m].gastosEUR.push({...deepClone(g),tipo:'fijo',pagado:g.tc?g.total:0});changed=true;}});
+    prevFixBRL.forEach(g=>{if(!DATA[m].gastosREAL.find(x=>x.name===g.name)){DATA[m].gastosREAL.push({...deepClone(g),tipo:'fijo',pagado:0});changed=true;}});
+    prevFixIng.forEach(i=>{if(!DATA[m].ingresos.find(x=>x.name===i.name)){DATA[m].ingresos.push({...deepClone(i),tipo:'fijo',recibido:0});changed=true;}});
+    updateTCRow(DATA,m);
+  }
+  return changed;
 }
 
 function seedInto(d, m, gEUR, gBRL, ing, cuentas) {
@@ -696,6 +731,13 @@ let undoLiquidacion=(()=>{try{const s=localStorage.getItem('undoLiquidacion');if
 
 function getD() { if (!DATA[currentMonth]) DATA[currentMonth]=buildDefaultData()[currentMonth]; return DATA[currentMonth]; }
 
+async function goToday() {
+  const now=new Date(); const tm=now.getMonth(); const ty=now.getFullYear();
+  if(currentYear===ty&&currentMonth===tm) return;
+  const yd=ty-currentYear;
+  if(yd!==0){ currentMonth=tm; await changeYear(yd); }
+  else { currentMonth=tm; document.getElementById('month-label').textContent=MN[currentMonth]; renderAll(); }
+}
 function changeMonth(d) {
   const next = currentMonth + d;
   editingG=editingI=confirmG=confirmI=payRowG=payRowI=editingC=confirmC=confirmF=confirmLiquidar=editingF=null;showingTCEdit=false;editingTCIdx=null;showingAddTC=false;editingCuenta=null;confirmCuenta=null;
@@ -740,6 +782,10 @@ async function changeYear(d) {
   prevFianzas.forEach(pf => {
     if (!FIANZAS.find(f => f.id === pf.id)) { FIANZAS.push(pf); needSave = true; }
   });
+  // Reconciliar fijos contra diciembre anterior (elimina huérfanos, añade faltantes)
+  if (goingForward && prevDec) {
+    if (reconcileFixedFromDec(prevDec)) needSave = true;
+  }
   if (needSave) scheduleSave();
   renderAll();
 }
