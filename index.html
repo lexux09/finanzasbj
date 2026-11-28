@@ -796,15 +796,28 @@ async function changeYear(d) {
     DATA = buildDefaultData(); setSyncStatus('ok', String(currentYear)+' (sin datos)');
     ensureFixedForward();
   }
-  // CREDITOS and FIANZAS are global (not year-specific). Merge any that are
-  // missing in the loaded year's data — they may have been added after the
-  // destination year was last saved.
+  // CREDITOS y FIANZAS son globales (se guardan por año).
+  // Al ir hacia adelante: el año anterior tiene el estado más reciente → actualizar.
+  // Al ir hacia atrás: solo añadir los que falten (histórico).
   let needSave = false;
   prevCreditos.forEach(pc => {
-    if (!CREDITOS.find(c => c.id === pc.id)) { CREDITOS.push(pc); needSave = true; }
+    const ex = CREDITOS.find(c => c.id === pc.id);
+    if (!ex) {
+      CREDITOS.push(pc); needSave = true;
+    } else if (goingForward && pc.cuotasPag > ex.cuotasPag) {
+      // El año anterior tiene más pagos registrados → sincronizar estado completo
+      Object.assign(ex, pc); needSave = true;
+    }
   });
   prevFianzas.forEach(pf => {
-    if (!FIANZAS.find(f => f.id === pf.id)) { FIANZAS.push(pf); needSave = true; }
+    const ex = FIANZAS.find(f => f.id === pf.id);
+    if (!ex) {
+      FIANZAS.push(pf); needSave = true;
+    } else if (goingForward) {
+      // Sincronizar todos los campos de la fianza desde el año anterior
+      const changed = pf.pagada !== ex.pagada || pf.importe !== ex.importe || pf.nombre !== ex.nombre;
+      if (changed) { Object.assign(ex, pf); needSave = true; }
+    }
   });
   // Reconciliar fijos contra diciembre anterior (elimina huérfanos, añade faltantes)
   if (goingForward && prevDec) {
