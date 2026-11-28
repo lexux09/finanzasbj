@@ -1563,14 +1563,22 @@ function renderFinanc(){
         </div>`;
     return`<div class="ri"><div class="ri-l"><div class="ri-name">${f.nombre}</div><div class="ri-meta"><span class="bdg bdg-acc">${f.pagadoPor}</span>${f.notas?' · '+f.notas:''}</div></div><div class="ri-r"><span style="font-size:12px;font-weight:600;font-family:'DM Mono',monospace" class="negative">${f.moneda||'€'}${fmtN(f.importe)}</span><span class="bdg bdg-fian">A devolver</span><button class="ibtn" onclick="editingF=${f.id};confirmF=null;renderFinanc()" title="Editar">✎</button><button class="ibtn-g" onclick="confirmF=${f.id};editingF=null;renderFinanc()" title="Devuelta">✓</button></div></div>`;
   }).join(''):'<div class="hint">Todas las fianzas devueltas</div>';
-  const nActivos=CREDITOS.filter(c=>c.cuotasPag<c.totalCuotas).length;
-  const nInactivos=CREDITOS.filter(c=>c.cuotasPag>=c.totalCuotas).length;
+  // Activo = no finalizado Y tiene cuotas pendientes en el presente o futuro
+  function creditoActivoAhora(c){
+    if(c.cuotasPag>=c.totalCuotas) return false;
+    const[mm,yy]=(c.inicio||'').split('/').map(Number);
+    if(!mm||!yy) return true;
+    const mesFin=yy*12+(mm-1)+c.totalCuotas-1;
+    return mesFin>=(currentYear*12+currentMonth);
+  }
+  const nActivos=CREDITOS.filter(creditoActivoAhora).length;
+  const nInactivos=CREDITOS.filter(c=>!creditoActivoAhora(c)).length;
   // Modal HTML
   let modalHTML='';
   if(_financModal){
     const isActivos=_financModal==='activos';
     const lista=CREDITOS
-      .filter(c=>isActivos?(c.cuotasPag<c.totalCuotas):(c.cuotasPag>=c.totalCuotas))
+      .filter(c=>isActivos?creditoActivoAhora(c):!creditoActivoAhora(c))
       .sort((a,b)=>b.totalImporte-a.totalImporte);
     const titulo=isActivos?`Créditos activos (${lista.length})`:`Créditos finalizados (${lista.length})`;
     const totalM=lista.reduce((s,c)=>s+c.totalImporte,0);
