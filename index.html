@@ -991,7 +991,7 @@ function renderDashboard() {
         <div class="m-val">${sym}${fmtN(c.saldo)}</div>
         ${p>0?`<div class="m-sub"><span class="negative">↑ Pend: -${sym}${fmtN(p)}</span></div>`:''}
         ${fS>0?`<div class="m-sub"><span class="amber">🔑 Fianzas: -${sym}${fmtN(fS)}</span></div>`:''}
-        ${c.nota?`<div class="m-sub" style="color:var(--text3)">${c.nota}</div>`:''}
+        ${c.nota&&fS===0?`<div class="m-sub" style="color:var(--text3)">${c.nota}</div>`:''}
       </div>`;
     }).join('');
   }
