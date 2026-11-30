@@ -951,11 +951,11 @@ function renderDashboard() {
     return{
       ingCard:`<div class="metric">${ingTT?`<div class="mtt-popup">${ingTT}</div>`:''}<div class="m-lbl">Ingresos</div>
         <div class="m-val positive">${sym}${fmtN(tI)}</div>
-        <div class="m-sub">${tR>0?`Recibido ${sym}${fmtN(tR)}`:''}${pendI>0?`<br><span class="negative">Pendiente ${sym}${fmtN(pendI)}</span>`:''}</div>
+        <div class="m-sub">${tR>0?`<span class="positive">Recibido ${sym}${fmtN(tR)}</span>`:''}${pendI>0?`<br><span class="negative">Pendiente ${sym}${fmtN(pendI)}</span>`:''}</div>
       </div>`,
       gasCard:`<div class="metric">${gasTT?`<div class="mtt-popup">${gasTT}</div>`:''}<div class="m-lbl">Gastos</div>
         <div class="m-val">${sym}${fmtN(tG)}</div>
-        <div class="m-sub">${tP>0?`Pagado ${sym}${fmtN(tP)}`:''}${pendG>0?`<br><span class="negative">Pendiente ${sym}${fmtN(pendG)}</span>`:''}${fian>0?`<br><span class="amber">Fianzas ${sym}${fmtN(fian)}</span>`:''}</div>
+        <div class="m-sub">${tP>0?`<span class="positive">Pagado ${sym}${fmtN(tP)}</span>`:''}${pendG>0?`<br><span class="negative">Pendiente ${sym}${fmtN(pendG)}</span>`:''}${fian>0?`<br><span class="amber">Fianzas ${sym}${fmtN(fian)}</span>`:''}</div>
       </div>`,
       pbar:`<div class="card" style="padding:8px 12px;margin-bottom:0">
         <div style="display:flex;justify-content:space-between;font-size:10px;color:var(--text3);margin-bottom:4px">
