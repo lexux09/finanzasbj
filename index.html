@@ -24,8 +24,8 @@ body{font-family:'DM Sans','Segoe UI',sans-serif;background:var(--bg);color:var(
 .shell{display:flex;height:100vh;overflow:hidden}
 .sidebar{width:200px;flex-shrink:0;background:var(--bg2);border-right:1px solid var(--border);display:flex;flex-direction:column}
 .sidebar-logo{padding:16px 18px 14px;border-bottom:1px solid var(--border)}
-.sidebar-logo .logo-mark{font-size:11px;font-weight:700;letter-spacing:.18em;text-transform:uppercase;color:var(--blue);font-family:'DM Mono',monospace}
-.sidebar-logo .logo-title{font-size:12px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--text);margin-top:3px}
+.sidebar-logo .logo-mark{font-size:11px;font-weight:700;letter-spacing:.18em;color:var(--blue);font-family:'DM Mono',monospace}
+.sidebar-logo .logo-title{font-size:12px;font-weight:600;letter-spacing:.06em;color:var(--text);margin-top:3px}
 .sidebar-logo .logo-sub{font-size:10px;color:var(--text3);margin-top:3px;letter-spacing:.03em}
 .sync-status{padding:8px 14px;border-bottom:1px solid var(--border);font-size:10px;display:flex;align-items:center;gap:5px}
 .sync-dot{width:7px;height:7px;border-radius:50%;background:var(--text3);flex-shrink:0;transition:background .3s}
@@ -206,12 +206,12 @@ body{font-family:'DM Sans','Segoe UI',sans-serif;background:var(--bg);color:var(
       </div>
     </div>
     <nav class="nav-items">
-      <div class="nav-item active" onclick="showPage('dashboard',this)">&#9634; Resumen</div>
-      <div class="nav-item" onclick="showPage('gastos',this)">&#8593; Gastos</div>
-      <div class="nav-item" onclick="showPage('ingresos',this)">&#8595; Ingresos</div>
-      <div class="nav-item" onclick="showPage('cuentas',this)">&#9750; Cuentas</div>
-      <div class="nav-item" onclick="showPage('financ',this)">&#9673; Financiamientos</div>
-      <div class="nav-item" onclick="showPage('analisis',this)">&#9650; Análisis</div>
+      <div class="nav-item active" onclick="showPage('dashboard',this)">&#9634; resumen</div>
+      <div class="nav-item" onclick="showPage('gastos',this)">&#8593; gastos</div>
+      <div class="nav-item" onclick="showPage('ingresos',this)">&#8595; ingresos</div>
+      <div class="nav-item" onclick="showPage('cuentas',this)">&#9750; cuentas</div>
+      <div class="nav-item" onclick="showPage('financ',this)">&#9673; financiamientos</div>
+      <div class="nav-item" onclick="showPage('analisis',this)">&#9650; análisis</div>
     </nav>
   </aside>
   <main class="main">
@@ -430,26 +430,19 @@ function buildEmptyYear() {
 }
 // Enero: todos los items de diciembre (pagado/recibido a 0). Feb–Dic: solo fijos.
 function seedNewYearFromDec(dec) {
-  const allEUR=dec.gastosEUR.filter(g=>!g.isTCRow);
-  const allBRL=dec.gastosREAL;
-  const allIng=dec.ingresos;
-  allEUR.forEach(g=>DATA[0].gastosEUR.push({...deepClone(g),pagado:0}));
-  allBRL.forEach(g=>DATA[0].gastosREAL.push({...deepClone(g),pagado:0}));
-  allIng.forEach(i=>DATA[0].ingresos.push({...deepClone(i),recibido:0}));
-  updateTCRow(DATA,0);
+  // All months including January: only FIJO items carry forward
   const fixEUR=dec.gastosEUR.filter(g=>(g.tipo==='fijo'||g.tc)&&!g.isTCRow);
   const fixREAL=dec.gastosREAL.filter(g=>g.tipo==='fijo');
   const fixIng=dec.ingresos.filter(i=>i.tipo==='fijo');
-  for(let m=1;m<12;m++){
+  for(let m=0;m<12;m++){
     fixEUR.forEach(g=>DATA[m].gastosEUR.push({...deepClone(g),tipo:'fijo',pagado:g.tc?g.total:0}));
     fixREAL.forEach(g=>DATA[m].gastosREAL.push({...deepClone(g),tipo:'fijo',pagado:0}));
     fixIng.forEach(i=>DATA[m].ingresos.push({...deepClone(i),tipo:'fijo',recibido:0}));
     updateTCRow(DATA,m);
   }
 }
-// Enero: sincroniza contra TODOS los items de diciembre.
-// Feb–Dic: solo contra FIJOS.
-// En ambos: elimina huérfanos (pagado=0) y añade faltantes.
+// Todos los meses (incluido enero): solo sincroniza items FIJOS desde diciembre anterior.
+// Elimina huérfanos fijos sin pagar y añade faltantes fijos.
 function reconcileFixedFromDec(prevDec) {
   if(!prevDec) return false;
   const prevAllEUR=prevDec.gastosEUR.filter(g=>!g.isTCRow);
@@ -458,40 +451,30 @@ function reconcileFixedFromDec(prevDec) {
   const prevFixEUR=prevAllEUR.filter(g=>g.tipo==='fijo'||g.tc);
   const prevFixBRL=prevAllBRL.filter(g=>g.tipo==='fijo');
   const prevFixIng=prevAllIng.filter(i=>i.tipo==='fijo');
-  const setAllEUR=new Set(prevAllEUR.map(g=>g.name));
-  const setAllBRL=new Set(prevAllBRL.map(g=>g.name));
-  const setAllIng=new Set(prevAllIng.map(i=>i.name));
   const setFixEUR=new Set(prevFixEUR.map(g=>g.name));
   const setFixBRL=new Set(prevFixBRL.map(g=>g.name));
   const setFixIng=new Set(prevFixIng.map(i=>i.name));
   let changed=false;
   for(let m=0;m<12;m++){
     if(!DATA[m]) continue;
-    const isJan=m===0;
-    const okEUR=isJan?setAllEUR:setFixEUR;
-    const okBRL=isJan?setAllBRL:setFixBRL;
-    const okIng=isJan?setAllIng:setFixIng;
-    const srcEUR=isJan?prevAllEUR:prevFixEUR;
-    const srcBRL=isJan?prevAllBRL:prevFixBRL;
-    const srcIng=isJan?prevAllIng:prevFixIng;
+    // All months (including January) use the same FIJO-only logic
     // Eliminar huérfanos sin pagar
     const e0=DATA[m].gastosEUR.length;
     DATA[m].gastosEUR=DATA[m].gastosEUR.filter(g=>{
       if(g.isTCRow) return true;
-      if(isJan) return okEUR.has(g.name)||g.pagado>0;
-      return !((g.tipo==='fijo'||g.tc)&&!okEUR.has(g.name)&&g.pagado===0);
+      return !((g.tipo==='fijo'||g.tc)&&!setFixEUR.has(g.name)&&g.pagado===0);
     });
     if(DATA[m].gastosEUR.length!==e0) changed=true;
     const b0=DATA[m].gastosREAL.length;
-    DATA[m].gastosREAL=DATA[m].gastosREAL.filter(g=>isJan?(okBRL.has(g.name)||g.pagado>0):!(g.tipo==='fijo'&&!okBRL.has(g.name)&&g.pagado===0));
+    DATA[m].gastosREAL=DATA[m].gastosREAL.filter(g=>!(g.tipo==='fijo'&&!setFixBRL.has(g.name)&&g.pagado===0));
     if(DATA[m].gastosREAL.length!==b0) changed=true;
     const i0=DATA[m].ingresos.length;
-    DATA[m].ingresos=DATA[m].ingresos.filter(i=>isJan?(okIng.has(i.name)||i.recibido>0):!(i.tipo==='fijo'&&!okIng.has(i.name)&&i.recibido===0));
+    DATA[m].ingresos=DATA[m].ingresos.filter(i=>!(i.tipo==='fijo'&&!setFixIng.has(i.name)&&i.recibido===0));
     if(DATA[m].ingresos.length!==i0) changed=true;
     // Añadir faltantes
-    srcEUR.forEach(g=>{if(!DATA[m].gastosEUR.find(x=>x.name===g.name)){DATA[m].gastosEUR.push({...deepClone(g),pagado:0});changed=true;}});
-    srcBRL.forEach(g=>{if(!DATA[m].gastosREAL.find(x=>x.name===g.name)){DATA[m].gastosREAL.push({...deepClone(g),pagado:0});changed=true;}});
-    srcIng.forEach(i=>{if(!DATA[m].ingresos.find(x=>x.name===i.name)){DATA[m].ingresos.push({...deepClone(i),recibido:0});changed=true;}});
+    prevFixEUR.forEach(g=>{if(!DATA[m].gastosEUR.find(x=>x.name===g.name)){DATA[m].gastosEUR.push({...deepClone(g),pagado:0});changed=true;}});
+    prevFixBRL.forEach(g=>{if(!DATA[m].gastosREAL.find(x=>x.name===g.name)){DATA[m].gastosREAL.push({...deepClone(g),pagado:0});changed=true;}});
+    prevFixIng.forEach(i=>{if(!DATA[m].ingresos.find(x=>x.name===i.name)){DATA[m].ingresos.push({...deepClone(i),recibido:0});changed=true;}});
     updateTCRow(DATA,m);
   }
   return changed;
@@ -999,12 +982,18 @@ function renderDashboard() {
   const cuentasEUR=cuentas.filter(c=>c.moneda==='€').sort((a,b)=>b.saldo-a.saldo);
   const cuentasBRL=cuentas.filter(c=>c.moneda==='R$').sort((a,b)=>b.saldo-a.saldo);
   function cuentasMini(list,sym){
-    return list.map(c=>{const p=computePendiente(c.name);return`<div class="metric">
-      <div class="m-lbl">${c.alias||c.name}</div>
-      <div class="m-val">${sym}${fmtN(c.saldo)}</div>
-      ${p>0?`<div class="m-sub negative">Pend: -${sym}${fmtN(p)}</div>`:''}
-      ${c.nota?`<div class="m-sub">${c.nota}</div>`:''}
-    </div>`;}).join('');
+    return list.map(c=>{
+      const p=computePendiente(c.name);
+      const fF=FIANZAS.filter(f=>fianzaVigenteEnMes(f,currentMonth,currentYear)&&f.pagadoPor===c.name);
+      const fS=fF.reduce((s,f)=>s+f.importe,0);
+      return`<div class="metric">
+        <div class="m-lbl">${c.alias||c.name}</div>
+        <div class="m-val">${sym}${fmtN(c.saldo)}</div>
+        ${p>0?`<div class="m-sub"><span class="negative">↑ Pend: -${sym}${fmtN(p)}</span></div>`:''}
+        ${fS>0?`<div class="m-sub"><span class="amber">🔑 Fianzas: -${sym}${fmtN(fS)}</span></div>`:''}
+        ${c.nota?`<div class="m-sub" style="color:var(--text3)">${c.nota}</div>`:''}
+      </div>`;
+    }).join('');
   }
 
   // Build tooltip HTML for each metric card
@@ -1117,6 +1106,7 @@ function renderGastos() {
           <select id="eg-tipo"><option value="fijo"${g.tipo==='fijo'?' selected':''}>Fijo</option><option value="puntual"${g.tipo!=='fijo'?' selected':''}>Puntual</option></select>
           <select id="eg-valor"><option value="fijo"${g.valor==='fijo'?' selected':''}>Valor fijo</option><option value="variable"${g.valor!=='fijo'?' selected':''}>Variable</option></select>
           ${isEUR?`<label style="font-size:10px;color:var(--text2);display:flex;align-items:center;gap:3px"><input type="checkbox" id="eg-tc" ${g.tc?'checked':''}> TC</label>`:''}
+          <label style="font-size:10px;color:var(--amber);display:flex;align-items:center;gap:3px"><input type="checkbox" id="eg-prov" ${g.provisional?'checked':''}> ~Prov.</label>
           <select id="eg-estado"><option value="pagado"${pend<=0?' selected':''}>Pagado</option><option value="pend"${pend>0&&g.pagado===0?' selected':''}>Pendiente</option><option value="parcial"${g.pagado>0&&pend>0?' selected':''}>Pago parcial</option></select>
           ${g.pagado>0&&pend>0?`<input id="eg-pagado" type="number" value="${g.pagado}" step="0.01" style="width:65px">`:''}
         </div>
@@ -1128,8 +1118,9 @@ function renderGastos() {
         <div style="font-size:11px;font-weight:500;margin-bottom:4px">${g.name} — ${sym}${fmtN(g.total)}</div>
         <div class="pay-row"><span style="font-size:10px;color:var(--text3)">Importe pagado:</span><input type="number" id="prg-val" value="${pend>0&&g.pagado>0?g.pagado:g.total}" step="0.01" max="${g.total}" onkeydown="if(event.key==='Enter')savePagoG(${i},${isEUR})" autofocus><button onclick="savePagoG(${i},${isEUR})">✓ Confirmar</button><button class="ibtn" onclick="payRowG=null;renderGastos()">✕</button></div>
       </div>`;
-    return`<div class="ri">
-      <div class="ri-l"><div class="ri-name">${g.name}</div>
+    const _paid=pend<=0; const _rowBg=_paid?'rgba(74,222,128,0.07)':'rgba(251,146,60,0.07)'; const _rowBd=_paid?'rgba(74,222,128,0.4)':'rgba(251,146,60,0.4)';
+    return`<div class="ri" style="border-left:3px solid ${_rowBd};background:${_rowBg};padding-left:6px;margin-left:-6px">
+      <div class="ri-l"><div class="ri-name">${g.name}${g.provisional?` <span class="bdg" style="background:rgba(251,146,60,0.25);color:var(--amber);font-size:9px">~Provisional</span>`:''}</div>
         <div class="ri-meta">
           ${g.tipo==='fijo'?`<span class="bdg bdg-fijo">Fijo</span>`:''}
           ${g.valor==='variable'?`<span class="bdg bdg-acc">Variable</span>`:''}
@@ -1179,7 +1170,7 @@ function renderGastos() {
     if(tcInfo){
       const subSec=+(itemsTotal+cuotasTotal+fianzasTotal).toFixed(2);
       totalRow=`<div class="trow" style="flex-direction:column;align-items:flex-start;gap:3px">
-        <span style="font-size:10px;color:var(--text3)">BBVA ${sym}${fmtN(subSec)} + TC ${sym}${fmtN(tcVal)} = ${sym}${fmtN(bruto)}</span>
+        <span style="font-size:11px;color:var(--text);font-weight:500;font-family:'DM Mono',monospace">BBVA ${sym}${fmtN(subSec)} + TC ${sym}${fmtN(tcVal)} = ${sym}${fmtN(bruto)}</span>
         <div style="display:flex;justify-content:space-between;width:100%"><span>Pendiente</span><span>${sym}${fmtN(bruto)} − Pagado ${sym}${fmtN(pagadoTotal)} = <span class="${pendiente>0?'negative':'positive'}">${sym}${fmtN(Math.max(0,pendiente))}</span></span></div>
       </div>`;
     } else {
@@ -1289,6 +1280,7 @@ function renderGastos() {
             <div class="fc"><label>Estado</label><select id="g-estado" onchange="togglePagadoInput()"><option value="pagado">Pagado</option><option value="pend">Pendiente</option><option value="parcial">Pago parcial</option></select></div>
             <div class="fc" id="g-pagado-wrap" style="display:none"><label>Importe pagado</label><input type="number" id="g-pagado" step="0.01" placeholder="0.00"></div>
             <div class="fc"><label style="display:flex;align-items:center;gap:4px"><input type="checkbox" id="g-tc"> Cargo en tarjeta crédito</label></div>
+            <div class="fc"><label style="display:flex;align-items:center;gap:4px;color:var(--amber)"><input type="checkbox" id="g-prov"> Precio provisional (~)</label></div>
           </div>
           <button class="abtn" onclick="addGasto()">+ Añadir gasto</button>
         </div>
@@ -1317,14 +1309,19 @@ function saveGasto(idx,isEUR){
   let pagado=estado==='pagado'?total:estado==='parcial'?(parseFloat(document.getElementById('eg-pagado')?.value)||g.pagado):0;
   if(tc)pagado=total;if(!name)return;
   g.name=name;g.total=total;g.cuenta=tc?TC_NAME:cuenta;g.tipo=tipo;g.valor=valor;g.tc=tc;g.pagado=fmtM(pagado);
+  g.provisional=document.getElementById('eg-prov')?.checked||false;
   const wasFix=oldTipo==='fijo'||oldTc, nowFix=tipo==='fijo'||tc;
   const key=isEUR?'gastosEUR':'gastosREAL';
-  if(wasFix && oldName!==name) cascadeDeleteGasto(oldName,isEUR,currentMonth); // renombrado: quitar nombre antiguo adelante
-  if(wasFix && !nowFix) cascadeDeleteGasto(name,isEUR,currentMonth);           // parada: quitar de meses siguientes
+  if(wasFix && oldName!==name) cascadeDeleteGasto(oldName,isEUR,currentMonth);
+  if(wasFix && !nowFix) cascadeDeleteGasto(name,isEUR,currentMonth);
   if(isEUR)updateTCRow(DATA,currentMonth);
   if(nowFix){
-    propagateItemForward(g, key, currentMonth);                                // asegurar presencia adelante
-    if(valor==='fijo'||tc) cascadePriceForward(name, key, currentMonth);       // valor fijo: precio de este mes en adelante (variable no)
+    const _now=new Date(); const _isPast=currentYear*12+currentMonth<_now.getFullYear()*12+_now.getMonth();
+    const _doProp=!_isPast||confirm('¿Aplicar cambio en meses siguientes también?');
+    if(_doProp){
+      propagateItemForward(g, key, currentMonth);
+      if(valor==='fijo'||tc) cascadePriceForward(name, key, currentMonth);
+    }
   }
   editingG=null;renderAll();scheduleSave();
 }
@@ -1336,7 +1333,8 @@ function addGasto(){
   const estado=document.getElementById('g-estado')?.value;
   let pagado=estado==='pagado'?total:estado==='parcial'?(parseFloat(document.getElementById('g-pagado')?.value)||0):0;
   if(tc)pagado=total;if(!name||!total)return;
-  const item={name,total,pagado:fmtM(pagado),cuenta:tc?TC_NAME:cuenta,tipo,valor,tc:!!tc};
+  const provisional=document.getElementById('g-prov')?.checked||false;
+  const item={name,total,pagado:fmtM(pagado),cuenta:tc?TC_NAME:cuenta,tipo,valor,tc:!!tc,provisional};
   (isEUR?getD().gastosEUR:getD().gastosREAL).push(item);
   if(isEUR)updateTCRow(DATA,currentMonth);
   if(tipo==='fijo'||tc) propagateItemForward(item, isEUR?'gastosEUR':'gastosREAL', currentMonth);
@@ -1360,7 +1358,8 @@ function renderIngresos(){
       </div>`;
     }
     if(payRowI&&payRowI.idx===idx)return`<div style="padding:5px 0;border-bottom:1px solid var(--border)"><div style="font-size:11px;font-weight:500;margin-bottom:4px">${i2.name} — ${sym}${fmtN(i2.total)}</div><div class="pay-row"><span style="font-size:10px;color:var(--text3)">Importe recibido:</span><input type="number" id="pri-val" value="${pend>0&&i2.recibido>0?i2.recibido:i2.total}" step="0.01" max="${i2.total}" onkeydown="if(event.key==='Enter')savePagoI(${idx})" autofocus><button onclick="savePagoI(${idx})">✓ Confirmar</button><button class="ibtn" onclick="payRowI=null;renderIngresos()">✕</button></div></div>`;
-    return`<div class="ri"><div class="ri-l"><div class="ri-name">${i2.name}</div><div class="ri-meta"><span class="bdg ${i2.moneda==='€'?'bdg-eur':'bdg-brl'}">${i2.moneda}</span><span class="bdg bdg-acc">${i2.cuenta||'—'}</span>${i2.tipo==='fijo'?`<span class="bdg bdg-fijo">Fijo</span>`:''}${i2.valor==='variable'?`<span class="bdg bdg-acc">Variable</span>`:''}${pend>0&&i2.recibido>0?`<span style="color:var(--green)">✓${sym}${fmtN(i2.recibido)}</span><span style="color:var(--red)">✗${sym}${fmtN(pend)}</span>`:''}</div></div>
+    const _iRec=pend<=0; const _iBg=_iRec?'rgba(74,222,128,0.07)':'rgba(251,146,60,0.07)'; const _iBd=_iRec?'rgba(74,222,128,0.4)':'rgba(251,146,60,0.4)';
+    return`<div class="ri" style="border-left:3px solid ${_iBd};background:${_iBg};padding-left:6px;margin-left:-6px"><div class="ri-l"><div class="ri-name">${i2.name}</div><div class="ri-meta"><span class="bdg ${i2.moneda==='€'?'bdg-eur':'bdg-brl'}">${i2.moneda}</span><span class="bdg bdg-acc">${i2.cuenta||'—'}</span>${i2.tipo==='fijo'?`<span class="bdg bdg-fijo">Fijo</span>`:''}${i2.valor==='variable'?`<span class="bdg bdg-acc">Variable</span>`:''}${pend>0&&i2.recibido>0?`<span style="color:var(--green)">✓${sym}${fmtN(i2.recibido)}</span><span style="color:var(--red)">✗${sym}${fmtN(pend)}</span>`:''}</div></div>
       <div class="ri-r"><span style="font-size:11px;color:var(--text2);font-family:'DM Mono',monospace">${sym}${fmtN(i2.total)}</span>
         ${badgeEstado(i2.recibido,i2.total)}
         <button class="ibtn-g" onclick="payRowI={idx:${idx}};payRowG=editingI=confirmI=null;renderIngresos()" title="Ingresado">💰</button>
@@ -1397,7 +1396,7 @@ function renderIngresos(){
       </div></div>
     </div>`;
 }
-function saveIngreso(idx){const d=getD();const i2=d.ingresos[idx];const oldTipo=i2.tipo,oldName=i2.name;i2.name=document.getElementById('ei-name')?.value.trim()||i2.name;i2.total=parseFloat(document.getElementById('ei-total')?.value)||0;i2.moneda=document.getElementById('ei-moneda')?.value||i2.moneda;i2.cuenta=document.getElementById('ei-cuenta')?.value||i2.cuenta;i2.tipo=document.getElementById('ei-tipo')?.value||i2.tipo;i2.valor=document.getElementById('ei-valor')?.value||i2.valor;const est=document.getElementById('ei-estado')?.value;i2.recibido=est==='1'?i2.total:est==='p'?(parseFloat(document.getElementById('ei-recibido')?.value)||i2.recibido):0;if(oldTipo==='fijo'&&oldName!==i2.name)cascadeDeleteIngreso(oldName,currentMonth);if(oldTipo==='fijo'&&i2.tipo!=='fijo')cascadeDeleteIngreso(i2.name,currentMonth);if(i2.tipo==='fijo'){propagateItemForward(i2,'ingresos',currentMonth);if(i2.valor==='fijo')cascadePriceForward(i2.name,'ingresos',currentMonth);}editingI=null;renderAll();scheduleSave();}
+function saveIngreso(idx){const d=getD();const i2=d.ingresos[idx];const oldTipo=i2.tipo,oldName=i2.name;i2.name=document.getElementById('ei-name')?.value.trim()||i2.name;i2.total=parseFloat(document.getElementById('ei-total')?.value)||0;i2.moneda=document.getElementById('ei-moneda')?.value||i2.moneda;i2.cuenta=document.getElementById('ei-cuenta')?.value||i2.cuenta;i2.tipo=document.getElementById('ei-tipo')?.value||i2.tipo;i2.valor=document.getElementById('ei-valor')?.value||i2.valor;const est=document.getElementById('ei-estado')?.value;i2.recibido=est==='1'?i2.total:est==='p'?(parseFloat(document.getElementById('ei-recibido')?.value)||i2.recibido):0;if(oldTipo==='fijo'&&oldName!==i2.name)cascadeDeleteIngreso(oldName,currentMonth);if(oldTipo==='fijo'&&i2.tipo!=='fijo')cascadeDeleteIngreso(i2.name,currentMonth);if(i2.tipo==='fijo'){const _now=new Date();const _isPast=currentYear*12+currentMonth<_now.getFullYear()*12+_now.getMonth();const _doProp=!_isPast||confirm('¿Aplicar cambio en meses siguientes también?');if(_doProp){propagateItemForward(i2,'ingresos',currentMonth);if(i2.valor==='fijo')cascadePriceForward(i2.name,'ingresos',currentMonth);}}editingI=null;renderAll();scheduleSave();}
 function savePagoI(idx){const i2=getD().ingresos[idx];i2.recibido=fmtM(Math.min(parseFloat(document.getElementById('pri-val')?.value)||0,i2.total));payRowI=null;renderAll();scheduleSave();}
 function addIngreso(){const name=document.getElementById('i-name')?.value.trim();const total=parseFloat(document.getElementById('i-total')?.value)||0;const moneda=document.getElementById('i-moneda')?.value||'€';const cuenta=document.getElementById('i-cuenta')?.value;const tipo=document.getElementById('i-tipo')?.value;const valor=document.getElementById('i-valor')?.value;const est=document.getElementById('i-estado')?.value;const recibido=est==='1'?total:0;if(!name||!total)return;const item={name,total,recibido,moneda,cuenta,tipo,valor};getD().ingresos.push(item);if(tipo==='fijo')propagateItemForward(item,'ingresos',currentMonth);renderAll();scheduleSave();}
 function deleteIngreso(idx){const arr=getD().ingresos;const nm=arr[idx]?.name;arr.splice(idx,1);if(nm)cascadeDeleteIngreso(nm,currentMonth);confirmI=editingI=null;renderAll();scheduleSave();}
@@ -1429,8 +1428,16 @@ function renderCuentas(){
   const cuentas=getCuentasForMonth(currentMonth);
   const fTotal=FIANZAS.filter(f=>!f.pagada).reduce((s,f)=>s+f.importe,0);
 
+  const _brandLogos={
+    'BBVA':{bg:'#1973b8',text:'#fff',lbl:'BBVA',fs:'10px',fw:'700'},
+    'Sabadell':{bg:'#007db0',text:'#fff',lbl:'SAB',fs:'10px',fw:'700'},
+    'Efectivo':{bg:'#2d7a3a',text:'#fff',lbl:'€',fs:'16px',fw:'400'},
+    'Banco do Brasil':{bg:'#f5a623',text:'#003580',lbl:'BB',fs:'11px',fw:'700'},
+  };
   function cuentaCard(c,ci){
-    const avatar=`<div style="width:32px;height:32px;border-radius:50%;background:var(--blue-d);display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:600;color:var(--blue);flex-shrink:0">${(c.alias||c.name).slice(0,2).toUpperCase()}</div>`;
+    const brand=_brandLogos[c.name]||{bg:'var(--blue-d)',text:'var(--blue)',lbl:(c.alias||c.name).slice(0,2).toUpperCase(),fs:'11px',fw:'600'};
+    const avatar=`<div style="width:32px;height:32px;border-radius:50%;background:${brand.bg};display:flex;align-items:center;justify-content:center;font-size:${brand.fs};font-weight:${brand.fw};color:${brand.text};flex-shrink:0">${brand.lbl}</div>`;
+    const bgWatermark=`<div style="position:absolute;right:-8px;bottom:-8px;font-size:60px;font-weight:900;color:${brand.bg};opacity:0.1;line-height:1;pointer-events:none;user-select:none;overflow:hidden;border-radius:50%;width:70px;height:70px;display:flex;align-items:center;justify-content:center">${brand.lbl}</div>`;
     if(editingCuenta===ci){
       return`<div class="card">
         <div style="display:flex;align-items:center;gap:10px;margin-bottom:12px">${avatar}<div style="font-size:12px;font-weight:500;color:var(--text2)">Editando cuenta</div></div>
@@ -1454,13 +1461,13 @@ function renderCuentas(){
           <button class="btn-cancel" onclick="confirmCuenta=null;renderCuentas()">Cancelar</button>
         </div>
       </div>`;
-    return`<div class="card" style="cursor:pointer;user-select:none;transition:opacity .15s"
-      onmousedown="startHold(${ci},this)" onmouseup="cancelHold()" onmouseleave="cancelHold()"
-      ontouchstart="startHold(${ci},this)" ontouchend="cancelHold()" ontouchcancel="cancelHold()">
+    return`<div class="card" style="position:relative;overflow:hidden">
+      ${bgWatermark}
       <div style="display:flex;align-items:center;gap:10px;margin-bottom:10px">
         ${avatar}
         <div style="flex:1"><div style="font-size:13px;font-weight:500">${c.alias||c.name}</div><div style="font-size:10px;color:var(--text3)">${c.moneda}</div></div>
-        <button class="ibtn" onclick="event.stopPropagation();confirmCuenta=${ci};renderCuentas()" style="color:var(--red)" title="Eliminar">✕</button>
+        <button class="ibtn" onclick="editingCuenta=${ci};confirmCuenta=null;renderCuentas()" title="Editar">✎</button>
+        <button class="ibtn" onclick="confirmCuenta=${ci};editingCuenta=null;renderCuentas()" style="color:var(--red)" title="Eliminar">✕</button>
       </div>
       <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px">
         <span style="font-size:11px;color:var(--text3)">Saldo</span>
@@ -1468,7 +1475,6 @@ function renderCuentas(){
       </div>
       ${pend>0?`<div style="display:flex;justify-content:space-between;font-size:11px;margin-bottom:3px"><span style="color:var(--amber)">Pendiente</span><span class="negative">-${c.moneda}${fmtN(pend)}</span></div><div style="display:flex;justify-content:space-between;font-size:12px;font-weight:600"><span>Saldo final</span><span class="${saldoFinal<0?'negative':'positive'}">${c.moneda}${fmtN(saldoFinal)}</span></div>`:''}
       ${c.name==='Efectivo'?`<div style="margin-top:8px;padding:8px;background:var(--bg3);border-radius:var(--radius-sm)"><div style="font-size:10px;color:var(--text3);margin-bottom:4px">🔑 Saldo retenido en fianzas</div><div style="display:flex;justify-content:space-between;font-size:11px"><span>Fianzas activas</span><span class="negative">-€${fmtN(fTotal)}</span></div><div style="display:flex;justify-content:space-between;font-size:12px;font-weight:600;margin-top:3px"><span>Disponible real</span><span class="${dispReal<0?'negative':'positive'}">€${fmtN(dispReal)}</span></div></div>`:''}
-      <div style="font-size:9px;color:var(--text3);text-align:center;margin-top:10px;letter-spacing:.03em">Manter pressionado para editar</div>
     </div>`;
   }
 
