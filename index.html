@@ -1404,6 +1404,27 @@ function deleteIngreso(idx){const arr=getD().ingresos;const nm=arr[idx]?.name;ar
 
 // ─── CUENTAS ──────────────────────────────────────────────────────────────────
 let editingCuenta = null, confirmCuenta = null;
+function copyFromLastMonth(){
+  const prevM=currentMonth===0?11:currentMonth-1;
+  const prevY=currentMonth===0?currentYear-1:currentYear;
+  let prevCuentas;
+  if(currentMonth===0){
+    // Need data from previous year — not loaded; just show message
+    alert('No hay datos del mes anterior cargados (cambio de año). Navega a diciembre primero.');
+    return;
+  } else {
+    prevCuentas=getCuentasForMonth(prevM);
+  }
+  if(!prevCuentas||prevCuentas.length===0){alert('No hay cuentas en el mes anterior.');return;}
+  const cur=getCuentasForMonth(currentMonth);
+  let copied=0;
+  cur.forEach(c=>{
+    const prev=prevCuentas.find(p=>p.name===c.name);
+    if(prev){c.saldo=prev.saldo;copied++;}
+  });
+  if(copied===0){alert('No se encontraron cuentas coincidentes en el mes anterior.');return;}
+  saveData();renderCuentas();
+}
 function renderCuentas(){
   const cuentas=getCuentasForMonth(currentMonth);
   const fTotal=FIANZAS.filter(f=>!f.pagada).reduce((s,f)=>s+f.importe,0);
@@ -1452,7 +1473,10 @@ function renderCuentas(){
   }
 
   document.getElementById('page-cuentas').innerHTML=`
-    <div class="page-title">Cuentas — ${MN[currentMonth]}</div>
+    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:4px">
+      <div class="page-title" style="margin-bottom:0">Cuentas — ${MN[currentMonth]}</div>
+      <button onclick="copyFromLastMonth()" style="font-size:11px;padding:4px 10px;border-radius:var(--radius-sm);border:1px solid var(--blue);color:var(--blue);background:transparent;cursor:pointer;white-space:nowrap">⬆ Copiar mes anterior</button>
+    </div>
     <div class="panel-grid">
       <div>${[...cuentas.map((c,ci)=>({c,ci}))].sort((a,b)=>b.c.saldo-a.c.saldo).map(({c,ci})=>cuentaCard(c,ci)).join('')}</div>
       <div><div class="card" style="border-style:dashed;border-color:var(--border2)"><div class="card-title">+ Añadir cuenta</div>
