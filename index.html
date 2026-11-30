@@ -886,9 +886,16 @@ function badgeEstado(pagado, total) {
 
 function computePendiente(cuentaName){
   const d=getD();
+  // EUR gastos normales
   const gastoPend=d.gastosEUR.filter(g=>!g.tc&&!g.isTCRow&&g.cuenta===cuentaName).reduce((s,g)=>s+Math.max(0,g.total-g.pagado),0);
+  // Fila TC (el recibo total de la TC se paga desde la cuenta que tiene isTCRow.cuenta, normalmente BBVA)
+  const tcRow=d.gastosEUR.find(g=>g.isTCRow);
+  const tcPend=(tcRow&&tcRow.cuenta===cuentaName&&!d.tcPagado&&!d.tcFinanciado)?Math.max(0,tcRow.total-tcRow.pagado):0;
+  // BRL gastos (para Banco do Brasil u otras cuentas BRL)
+  const brlPend=d.gastosREAL.filter(g=>g.cuenta===cuentaName).reduce((s,g)=>s+Math.max(0,g.total-g.pagado),0);
+  // Cuotas de créditos
   const cuotaPend=CREDITOS.filter(c=>c.cuenta===cuentaName&&creditoVigenteEnMes(c,currentMonth,currentYear)&&!cuotaMesPagada(c)).reduce((s,c)=>s+c.cuota,0);
-  return fmtM(gastoPend+cuotaPend);
+  return fmtM(gastoPend+tcPend+brlPend+cuotaPend);
 }
 let analytPeriod='ano', analytMoneda='€', analytTrimestre=1, analytSemestre=1, analytYear=new Date().getFullYear();
 function renderAll() {
