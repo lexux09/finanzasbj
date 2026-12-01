@@ -458,18 +458,27 @@ function reconcileFixedFromDec(prevDec) {
   for(let m=0;m<12;m++){
     if(!DATA[m]) continue;
     // All months (including January) use the same FIJO-only logic
-    // Eliminar huérfanos sin pagar
+    // Eliminar huérfanos fijos sin pagar (fijos que ya no están en diciembre)
+    // Para enero (m===0): también limpiar variables sin pagar (no deben propagarse entre años)
+    const cleanVars=m===0;
     const e0=DATA[m].gastosEUR.length;
     DATA[m].gastosEUR=DATA[m].gastosEUR.filter(g=>{
       if(g.isTCRow) return true;
-      return !((g.tipo==='fijo'||g.tc)&&!setFixEUR.has(g.name)&&g.pagado===0);
+      if(g.tipo==='fijo'||g.tc) return !(!setFixEUR.has(g.name)&&g.pagado===0);
+      return cleanVars ? g.pagado>0 : true;
     });
     if(DATA[m].gastosEUR.length!==e0) changed=true;
     const b0=DATA[m].gastosREAL.length;
-    DATA[m].gastosREAL=DATA[m].gastosREAL.filter(g=>!(g.tipo==='fijo'&&!setFixBRL.has(g.name)&&g.pagado===0));
+    DATA[m].gastosREAL=DATA[m].gastosREAL.filter(g=>{
+      if(g.tipo==='fijo') return !(!setFixBRL.has(g.name)&&g.pagado===0);
+      return cleanVars ? g.pagado>0 : true;
+    });
     if(DATA[m].gastosREAL.length!==b0) changed=true;
     const i0=DATA[m].ingresos.length;
-    DATA[m].ingresos=DATA[m].ingresos.filter(i=>!(i.tipo==='fijo'&&!setFixIng.has(i.name)&&i.recibido===0));
+    DATA[m].ingresos=DATA[m].ingresos.filter(i=>{
+      if(i.tipo==='fijo') return !(!setFixIng.has(i.name)&&i.recibido===0);
+      return cleanVars ? i.recibido>0 : true;
+    });
     if(DATA[m].ingresos.length!==i0) changed=true;
     // Añadir faltantes
     prevFixEUR.forEach(g=>{const ex=DATA[m].gastosEUR.find(x=>x.name===g.name&&!x.isTCRow);if(!ex){DATA[m].gastosEUR.push({...deepClone(g),pagado:g.tc?g.total:0});changed=true;}else{const p=ex.pagado;Object.assign(ex,deepClone(g));ex.pagado=g.tc?ex.total:p;changed=true;}});
@@ -1128,9 +1137,9 @@ function renderGastos() {
       </div>`;
     const _paid=pend<=0; const _partial=pend>0&&g.pagado>0;
     const _rowBd=_paid?'rgba(74,222,128,0.5)':_partial?'rgba(251,191,36,0.5)':'rgba(251,146,60,0.5)';
-    const _wm=_paid?{t:'PAGADO',c:'rgba(74,222,128,0.18)'}:_partial?{t:'PARCIAL',c:'rgba(251,191,36,0.18)'}:{t:'PENDIENTE',c:'rgba(251,146,60,0.18)'};
+    const _wm=_paid?{t:'PAGADO',c:'rgba(74,222,128,0.22)'}:_partial?{t:'PARCIAL',c:'rgba(251,191,36,0.22)'}:{t:'PENDIENTE',c:'rgba(251,146,60,0.22)'};
     return`<div class="ri" style="position:relative;overflow:hidden;border-left:3px solid ${_rowBd};padding-left:6px;border-radius:3px">
-      <div style="position:absolute;right:6px;top:50%;transform:translateY(-50%) rotate(-8deg);font-size:11px;font-weight:800;letter-spacing:.12em;color:${_wm.c};pointer-events:none;user-select:none;white-space:nowrap">${_wm.t}</div>
+      <div style="position:absolute;left:0;right:0;top:0;bottom:0;display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:800;letter-spacing:.18em;color:${_wm.c};pointer-events:none;user-select:none;transform:rotate(-6deg)">${_wm.t}</div>
       <div class="ri-l"><div class="ri-name">${g.name}${g.provisional?` <span class="bdg" style="background:rgba(251,146,60,0.25);color:var(--amber);font-size:9px">~Provisional</span>`:''}</div>
         <div class="ri-meta">
           ${g.tipo==='fijo'?`<span class="bdg bdg-fijo">Fijo</span>`:''}
@@ -1372,9 +1381,9 @@ function renderIngresos(){
     if(payRowI&&payRowI.idx===idx)return`<div style="padding:5px 0;border-bottom:1px solid var(--border)"><div style="font-size:11px;font-weight:500;margin-bottom:4px">${i2.name} — ${sym}${fmtN(i2.total)}</div><div class="pay-row"><span style="font-size:10px;color:var(--text3)">Importe recibido:</span><input type="number" id="pri-val" value="${pend>0&&i2.recibido>0?i2.recibido:i2.total}" step="0.01" max="${i2.total}" onkeydown="if(event.key==='Enter')savePagoI(${idx})" autofocus><button onclick="savePagoI(${idx})">✓ Confirmar</button><button class="ibtn" onclick="payRowI=null;renderIngresos()">✕</button></div></div>`;
     const _iRec=pend<=0; const _iPartial=pend>0&&i2.recibido>0;
     const _iBd=_iRec?'rgba(74,222,128,0.5)':_iPartial?'rgba(251,191,36,0.5)':'rgba(251,146,60,0.5)';
-    const _iWm=_iRec?{t:'RECIBIDO',c:'rgba(74,222,128,0.18)'}:_iPartial?{t:'PARCIAL',c:'rgba(251,191,36,0.18)'}:{t:'PENDIENTE',c:'rgba(251,146,60,0.18)'};
+    const _iWm=_iRec?{t:'RECIBIDO',c:'rgba(74,222,128,0.22)'}:_iPartial?{t:'PARCIAL',c:'rgba(251,191,36,0.22)'}:{t:'PENDIENTE',c:'rgba(251,146,60,0.22)'};
     return`<div class="ri" style="position:relative;overflow:hidden;border-left:3px solid ${_iBd};padding-left:6px;border-radius:3px">
-      <div style="position:absolute;right:6px;top:50%;transform:translateY(-50%) rotate(-8deg);font-size:11px;font-weight:800;letter-spacing:.12em;color:${_iWm.c};pointer-events:none;user-select:none;white-space:nowrap">${_iWm.t}</div>
+      <div style="position:absolute;left:0;right:0;top:0;bottom:0;display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:800;letter-spacing:.18em;color:${_iWm.c};pointer-events:none;user-select:none;transform:rotate(-6deg)">${_iWm.t}</div>
       <div class="ri-l"><div class="ri-name">${i2.name}</div><div class="ri-meta"><span class="bdg ${i2.moneda==='€'?'bdg-eur':'bdg-brl'}">${i2.moneda}</span><span class="bdg bdg-acc">${i2.cuenta||'—'}</span>${i2.tipo==='fijo'?`<span class="bdg bdg-fijo">Fijo</span>`:''}${i2.valor==='variable'?`<span class="bdg bdg-acc">Variable</span>`:''}${pend>0&&i2.recibido>0?`<span style="color:var(--green)">✓${sym}${fmtN(i2.recibido)}</span><span style="color:var(--red)">✗${sym}${fmtN(pend)}</span>`:''}</div></div>
       <div class="ri-r"><span style="font-size:11px;color:var(--text2);font-family:'DM Mono',monospace">${sym}${fmtN(i2.total)}</span>
         ${badgeEstado(i2.recibido,i2.total)}
