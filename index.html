@@ -457,26 +457,26 @@ function reconcileFixedFromDec(prevDec) {
   let changed=false;
   for(let m=0;m<12;m++){
     if(!DATA[m]) continue;
-    // All months (including January) use the same FIJO-only logic
-    // Eliminar huérfanos fijos sin pagar (fijos que ya no están en diciembre)
-    // Para enero (m===0): también limpiar variables sin pagar (no deben propagarse entre años)
+    // Eliminar huérfanos fijos (nombre ya no existe en diciembre) — pagado o no.
+    // En año nuevo, cualquier pago registrado en un huérfano es dato de siembra obsoleto.
+    // Para enero (m===0): también limpiar variables sin pagar.
     const cleanVars=m===0;
     const e0=DATA[m].gastosEUR.length;
     DATA[m].gastosEUR=DATA[m].gastosEUR.filter(g=>{
       if(g.isTCRow) return true;
-      if(g.tipo==='fijo'||g.tc) return !(!setFixEUR.has(g.name)&&g.pagado===0);
+      if(g.tipo==='fijo'||g.tc) return setFixEUR.has(g.name);
       return cleanVars ? g.pagado>0 : true;
     });
     if(DATA[m].gastosEUR.length!==e0) changed=true;
     const b0=DATA[m].gastosREAL.length;
     DATA[m].gastosREAL=DATA[m].gastosREAL.filter(g=>{
-      if(g.tipo==='fijo') return !(!setFixBRL.has(g.name)&&g.pagado===0);
+      if(g.tipo==='fijo') return setFixBRL.has(g.name);
       return cleanVars ? g.pagado>0 : true;
     });
     if(DATA[m].gastosREAL.length!==b0) changed=true;
     const i0=DATA[m].ingresos.length;
     DATA[m].ingresos=DATA[m].ingresos.filter(i=>{
-      if(i.tipo==='fijo') return !(!setFixIng.has(i.name)&&i.recibido===0);
+      if(i.tipo==='fijo') return setFixIng.has(i.name);
       return cleanVars ? i.recibido>0 : true;
     });
     if(DATA[m].ingresos.length!==i0) changed=true;
@@ -1381,7 +1381,7 @@ function renderIngresos(){
       </div>`;
     }
     if(payRowI&&payRowI.idx===idx)return`<div style="padding:5px 0;border-bottom:1px solid var(--border)"><div style="font-size:11px;font-weight:500;margin-bottom:4px">${i2.name} — ${sym}${fmtN(i2.total)}</div><div class="pay-row"><span style="font-size:10px;color:var(--text3)">Importe recibido:</span><input type="number" id="pri-val" value="${pend>0&&i2.recibido>0?i2.recibido:i2.total}" step="0.01" max="${i2.total}" onkeydown="if(event.key==='Enter')savePagoI(${idx})" autofocus><button onclick="savePagoI(${idx})">✓ Confirmar</button><button class="ibtn" onclick="payRowI=null;renderIngresos()">✕</button></div></div>`;
-    const _iRec=pend<=0; const _iPartial=pend>0&&i2.recibido>0;
+    const _iRec=pend<=0&&i2.total>0; const _iPartial=pend>0&&i2.recibido>0;
     const _iBd=_iRec?'rgba(74,222,128,0.5)':_iPartial?'rgba(251,191,36,0.5)':'rgba(251,146,60,0.5)';
     const _iWm=_iRec?{t:'RECIBIDO',c:'rgba(74,222,128,0.22)'}:_iPartial?{t:'PARCIAL',c:'rgba(251,191,36,0.22)'}:{t:'PENDIENTE',c:'rgba(251,146,60,0.22)'};
     return`<div class="ri" style="position:relative;overflow:hidden;border-left:3px solid ${_iBd};padding-left:6px;border-radius:3px">
