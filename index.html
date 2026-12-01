@@ -1135,7 +1135,7 @@ function renderGastos() {
         <div style="font-size:11px;font-weight:500;margin-bottom:4px">${g.name} — ${sym}${fmtN(g.total)}</div>
         <div class="pay-row"><span style="font-size:10px;color:var(--text3)">Importe pagado:</span><input type="number" id="prg-val" value="${pend>0&&g.pagado>0?g.pagado:g.total}" step="0.01" max="${g.total}" onkeydown="if(event.key==='Enter')savePagoG(${i},${isEUR})" autofocus><button onclick="savePagoG(${i},${isEUR})">✓ Confirmar</button><button class="ibtn" onclick="payRowG=null;renderGastos()">✕</button></div>
       </div>`;
-    const _paid=pend<=0; const _partial=pend>0&&g.pagado>0;
+    const _paid=pend<=0&&g.total>0; const _partial=pend>0&&g.pagado>0;
     const _rowBd=_paid?'rgba(74,222,128,0.5)':_partial?'rgba(251,191,36,0.5)':'rgba(251,146,60,0.5)';
     const _wm=_paid?{t:'PAGADO',c:'rgba(74,222,128,0.22)'}:_partial?{t:'PARCIAL',c:'rgba(251,191,36,0.22)'}:{t:'PENDIENTE',c:'rgba(251,146,60,0.22)'};
     return`<div class="ri" style="position:relative;overflow:hidden;border-left:3px solid ${_rowBd};padding-left:6px;border-radius:3px">
@@ -1162,7 +1162,9 @@ function renderGastos() {
     const importe=liquidado?(c.pagadoEnLiquidacion??c.cuota):c.cuota;
     const importeLbl=liquidado?`€${fmtN(importe)}`:`€${fmtN(importe)}/mes`;
     const _cBd=pagada?'rgba(74,222,128,0.5)':'rgba(251,146,60,0.5)';
-    return`<div class="ri" style="border-left:3px solid ${_cBd};padding-left:6px;border-radius:3px">
+    const _cWm=pagada?{t:'PAGADO',c:'rgba(74,222,128,0.22)'}:{t:'PENDIENTE',c:'rgba(251,146,60,0.22)'};
+    return`<div class="ri" style="position:relative;overflow:hidden;border-left:3px solid ${_cBd};padding-left:6px;border-radius:3px">
+      <div style="position:absolute;left:0;right:0;top:0;bottom:0;display:flex;align-items:center;justify-content:center;pointer-events:none;user-select:none"><span style="font-size:11px;font-weight:700;letter-spacing:.45em;color:${_cWm.c};border:1.5px solid ${_cWm.c};padding:1px 7px;border-radius:2px;text-indent:.45em">${_cWm.t}</span></div>
       <div class="ri-l"><div class="ri-name">${c.name}</div><div class="ri-meta"><span class="bdg bdg-fijo">Financ.</span> · ${c.cuotasPag}/${c.totalCuotas}</div></div>
       <div class="ri-r">
         <span style="font-size:11px;font-family:'DM Mono',monospace">${importeLbl}</span>
