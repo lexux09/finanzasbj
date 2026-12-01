@@ -472,9 +472,9 @@ function reconcileFixedFromDec(prevDec) {
     DATA[m].ingresos=DATA[m].ingresos.filter(i=>!(i.tipo==='fijo'&&!setFixIng.has(i.name)&&i.recibido===0));
     if(DATA[m].ingresos.length!==i0) changed=true;
     // Añadir faltantes
-    prevFixEUR.forEach(g=>{if(!DATA[m].gastosEUR.find(x=>x.name===g.name)){DATA[m].gastosEUR.push({...deepClone(g),pagado:0});changed=true;}});
-    prevFixBRL.forEach(g=>{if(!DATA[m].gastosREAL.find(x=>x.name===g.name)){DATA[m].gastosREAL.push({...deepClone(g),pagado:0});changed=true;}});
-    prevFixIng.forEach(i=>{if(!DATA[m].ingresos.find(x=>x.name===i.name)){DATA[m].ingresos.push({...deepClone(i),recibido:0});changed=true;}});
+    prevFixEUR.forEach(g=>{const ex=DATA[m].gastosEUR.find(x=>x.name===g.name&&!x.isTCRow);if(!ex){DATA[m].gastosEUR.push({...deepClone(g),pagado:0});changed=true;}else{const p=ex.pagado,t=ex.total;Object.assign(ex,deepClone(g));ex.pagado=p;if(ex.total!==t)changed=true;}});
+    prevFixBRL.forEach(g=>{const ex=DATA[m].gastosREAL.find(x=>x.name===g.name);if(!ex){DATA[m].gastosREAL.push({...deepClone(g),pagado:0});changed=true;}else{const p=ex.pagado,t=ex.total;Object.assign(ex,deepClone(g));ex.pagado=p;if(ex.total!==t)changed=true;}});
+    prevFixIng.forEach(i=>{const ex=DATA[m].ingresos.find(x=>x.name===i.name);if(!ex){DATA[m].ingresos.push({...deepClone(i),recibido:0});changed=true;}else{const r=ex.recibido,t=ex.total;Object.assign(ex,deepClone(i));ex.recibido=r;if(ex.total!==t)changed=true;}});
     updateTCRow(DATA,m);
   }
   return changed;
@@ -1125,8 +1125,8 @@ function renderGastos() {
         <div style="font-size:11px;font-weight:500;margin-bottom:4px">${g.name} — ${sym}${fmtN(g.total)}</div>
         <div class="pay-row"><span style="font-size:10px;color:var(--text3)">Importe pagado:</span><input type="number" id="prg-val" value="${pend>0&&g.pagado>0?g.pagado:g.total}" step="0.01" max="${g.total}" onkeydown="if(event.key==='Enter')savePagoG(${i},${isEUR})" autofocus><button onclick="savePagoG(${i},${isEUR})">✓ Confirmar</button><button class="ibtn" onclick="payRowG=null;renderGastos()">✕</button></div>
       </div>`;
-    const _paid=pend<=0; const _rowBg=_paid?'rgba(74,222,128,0.07)':'rgba(251,146,60,0.07)'; const _rowBd=_paid?'rgba(74,222,128,0.4)':'rgba(251,146,60,0.4)';
-    return`<div class="ri" style="border-left:3px solid ${_rowBd};background:${_rowBg};padding-left:6px;margin-left:-6px">
+    const _paid=pend<=0; const _rowBd=_paid?'rgba(74,222,128,0.5)':'rgba(251,146,60,0.5)';
+    return`<div class="ri" style="border-left:3px solid ${_rowBd};padding-left:6px;border-radius:3px">
       <div class="ri-l"><div class="ri-name">${g.name}${g.provisional?` <span class="bdg" style="background:rgba(251,146,60,0.25);color:var(--amber);font-size:9px">~Provisional</span>`:''}</div>
         <div class="ri-meta">
           ${g.tipo==='fijo'?`<span class="bdg bdg-fijo">Fijo</span>`:''}
@@ -1148,7 +1148,8 @@ function renderGastos() {
     const pagada=cuotaMesPagada(c);
     const importe=liquidado?(c.pagadoEnLiquidacion??c.cuota):c.cuota;
     const importeLbl=liquidado?`€${fmtN(importe)}`:`€${fmtN(importe)}/mes`;
-    return`<div class="ri">
+    const _cBd=pagada?'rgba(74,222,128,0.5)':'rgba(251,146,60,0.5)';
+    return`<div class="ri" style="border-left:3px solid ${_cBd};padding-left:6px;border-radius:3px">
       <div class="ri-l"><div class="ri-name">${c.name}</div><div class="ri-meta"><span class="bdg bdg-fijo">Financ.</span> · ${c.cuotasPag}/${c.totalCuotas}</div></div>
       <div class="ri-r">
         <span style="font-size:11px;font-family:'DM Mono',monospace">${importeLbl}</span>
@@ -1365,8 +1366,8 @@ function renderIngresos(){
       </div>`;
     }
     if(payRowI&&payRowI.idx===idx)return`<div style="padding:5px 0;border-bottom:1px solid var(--border)"><div style="font-size:11px;font-weight:500;margin-bottom:4px">${i2.name} — ${sym}${fmtN(i2.total)}</div><div class="pay-row"><span style="font-size:10px;color:var(--text3)">Importe recibido:</span><input type="number" id="pri-val" value="${pend>0&&i2.recibido>0?i2.recibido:i2.total}" step="0.01" max="${i2.total}" onkeydown="if(event.key==='Enter')savePagoI(${idx})" autofocus><button onclick="savePagoI(${idx})">✓ Confirmar</button><button class="ibtn" onclick="payRowI=null;renderIngresos()">✕</button></div></div>`;
-    const _iRec=pend<=0; const _iBg=_iRec?'rgba(74,222,128,0.07)':'rgba(251,146,60,0.07)'; const _iBd=_iRec?'rgba(74,222,128,0.4)':'rgba(251,146,60,0.4)';
-    return`<div class="ri" style="border-left:3px solid ${_iBd};background:${_iBg};padding-left:6px;margin-left:-6px"><div class="ri-l"><div class="ri-name">${i2.name}</div><div class="ri-meta"><span class="bdg ${i2.moneda==='€'?'bdg-eur':'bdg-brl'}">${i2.moneda}</span><span class="bdg bdg-acc">${i2.cuenta||'—'}</span>${i2.tipo==='fijo'?`<span class="bdg bdg-fijo">Fijo</span>`:''}${i2.valor==='variable'?`<span class="bdg bdg-acc">Variable</span>`:''}${pend>0&&i2.recibido>0?`<span style="color:var(--green)">✓${sym}${fmtN(i2.recibido)}</span><span style="color:var(--red)">✗${sym}${fmtN(pend)}</span>`:''}</div></div>
+    const _iRec=pend<=0; const _iBd=_iRec?'rgba(74,222,128,0.5)':'rgba(251,146,60,0.5)';
+    return`<div class="ri" style="border-left:3px solid ${_iBd};padding-left:6px;border-radius:3px"><div class="ri-l"><div class="ri-name">${i2.name}</div><div class="ri-meta"><span class="bdg ${i2.moneda==='€'?'bdg-eur':'bdg-brl'}">${i2.moneda}</span><span class="bdg bdg-acc">${i2.cuenta||'—'}</span>${i2.tipo==='fijo'?`<span class="bdg bdg-fijo">Fijo</span>`:''}${i2.valor==='variable'?`<span class="bdg bdg-acc">Variable</span>`:''}${pend>0&&i2.recibido>0?`<span style="color:var(--green)">✓${sym}${fmtN(i2.recibido)}</span><span style="color:var(--red)">✗${sym}${fmtN(pend)}</span>`:''}</div></div>
       <div class="ri-r"><span style="font-size:11px;color:var(--text2);font-family:'DM Mono',monospace">${sym}${fmtN(i2.total)}</span>
         ${badgeEstado(i2.recibido,i2.total)}
         <button class="ibtn-g" onclick="payRowI={idx:${idx}};payRowG=editingI=confirmI=null;renderIngresos()" title="Ingresado">💰</button>
