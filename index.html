@@ -435,9 +435,9 @@ function seedNewYearFromDec(dec) {
   const fixREAL=dec.gastosREAL.filter(g=>g.tipo==='fijo');
   const fixIng=dec.ingresos.filter(i=>i.tipo==='fijo');
   for(let m=0;m<12;m++){
-    fixEUR.forEach(g=>DATA[m].gastosEUR.push({...deepClone(g),tipo:'fijo',pagado:g.tc?g.total:0}));
-    fixREAL.forEach(g=>DATA[m].gastosREAL.push({...deepClone(g),tipo:'fijo',pagado:0}));
-    fixIng.forEach(i=>DATA[m].ingresos.push({...deepClone(i),tipo:'fijo',recibido:0}));
+    fixEUR.forEach(g=>{const t=g.valor==='variable'?0:g.total;DATA[m].gastosEUR.push({...deepClone(g),tipo:'fijo',total:t,pagado:g.tc?t:0});});
+    fixREAL.forEach(g=>DATA[m].gastosREAL.push({...deepClone(g),tipo:'fijo',total:g.valor==='variable'?0:g.total,pagado:0}));
+    fixIng.forEach(i=>DATA[m].ingresos.push({...deepClone(i),tipo:'fijo',total:i.valor==='variable'?0:i.total,recibido:0}));
     updateTCRow(DATA,m);
   }
 }
@@ -481,9 +481,9 @@ function reconcileFixedFromDec(prevDec) {
     });
     if(DATA[m].ingresos.length!==i0) changed=true;
     // Añadir faltantes
-    prevFixEUR.forEach(g=>{const ex=DATA[m].gastosEUR.find(x=>x.name===g.name&&!x.isTCRow);if(!ex){DATA[m].gastosEUR.push({...deepClone(g),pagado:g.tc?g.total:0});changed=true;}else{const p=ex.pagado;Object.assign(ex,deepClone(g));ex.pagado=g.tc?ex.total:p;changed=true;}});
-    prevFixBRL.forEach(g=>{const ex=DATA[m].gastosREAL.find(x=>x.name===g.name);if(!ex){DATA[m].gastosREAL.push({...deepClone(g),pagado:0});changed=true;}else{const p=ex.pagado;Object.assign(ex,deepClone(g));ex.pagado=p;changed=true;}});
-    prevFixIng.forEach(i=>{const ex=DATA[m].ingresos.find(x=>x.name===i.name);if(!ex){DATA[m].ingresos.push({...deepClone(i),recibido:0});changed=true;}else{const r=ex.recibido;Object.assign(ex,deepClone(i));ex.recibido=r;changed=true;}});
+    prevFixEUR.forEach(g=>{const vp=g.valor==='variable';const t=vp?0:g.total;const ex=DATA[m].gastosEUR.find(x=>x.name===g.name&&!x.isTCRow);if(!ex){DATA[m].gastosEUR.push({...deepClone(g),total:t,pagado:g.tc?t:0});changed=true;}else{const p=ex.pagado;Object.assign(ex,deepClone(g));if(vp)ex.total=0;ex.pagado=g.tc?ex.total:p;changed=true;}});
+    prevFixBRL.forEach(g=>{const vp=g.valor==='variable';const ex=DATA[m].gastosREAL.find(x=>x.name===g.name);if(!ex){DATA[m].gastosREAL.push({...deepClone(g),total:vp?0:g.total,pagado:0});changed=true;}else{const p=ex.pagado;Object.assign(ex,deepClone(g));if(vp)ex.total=0;ex.pagado=p;changed=true;}});
+    prevFixIng.forEach(i=>{const vp=i.valor==='variable';const ex=DATA[m].ingresos.find(x=>x.name===i.name);if(!ex){DATA[m].ingresos.push({...deepClone(i),total:vp?0:i.total,recibido:0});changed=true;}else{const r=ex.recibido;Object.assign(ex,deepClone(i));if(vp)ex.total=0;ex.recibido=r;changed=true;}});
     updateTCRow(DATA,m);
   }
   return changed;
