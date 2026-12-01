@@ -1126,8 +1126,11 @@ function renderGastos() {
         <div style="font-size:11px;font-weight:500;margin-bottom:4px">${g.name} — ${sym}${fmtN(g.total)}</div>
         <div class="pay-row"><span style="font-size:10px;color:var(--text3)">Importe pagado:</span><input type="number" id="prg-val" value="${pend>0&&g.pagado>0?g.pagado:g.total}" step="0.01" max="${g.total}" onkeydown="if(event.key==='Enter')savePagoG(${i},${isEUR})" autofocus><button onclick="savePagoG(${i},${isEUR})">✓ Confirmar</button><button class="ibtn" onclick="payRowG=null;renderGastos()">✕</button></div>
       </div>`;
-    const _paid=pend<=0; const _rowBd=_paid?'rgba(74,222,128,0.5)':'rgba(251,146,60,0.5)';
-    return`<div class="ri" style="border-left:3px solid ${_rowBd};padding-left:6px;border-radius:3px">
+    const _paid=pend<=0; const _partial=pend>0&&g.pagado>0;
+    const _rowBd=_paid?'rgba(74,222,128,0.5)':_partial?'rgba(251,191,36,0.5)':'rgba(251,146,60,0.5)';
+    const _wm=_paid?{t:'PAGADO',c:'rgba(74,222,128,0.18)'}:_partial?{t:'PARCIAL',c:'rgba(251,191,36,0.18)'}:{t:'PENDIENTE',c:'rgba(251,146,60,0.18)'};
+    return`<div class="ri" style="position:relative;overflow:hidden;border-left:3px solid ${_rowBd};padding-left:6px;border-radius:3px">
+      <div style="position:absolute;right:6px;top:50%;transform:translateY(-50%) rotate(-8deg);font-size:11px;font-weight:800;letter-spacing:.12em;color:${_wm.c};pointer-events:none;user-select:none;white-space:nowrap">${_wm.t}</div>
       <div class="ri-l"><div class="ri-name">${g.name}${g.provisional?` <span class="bdg" style="background:rgba(251,146,60,0.25);color:var(--amber);font-size:9px">~Provisional</span>`:''}</div>
         <div class="ri-meta">
           ${g.tipo==='fijo'?`<span class="bdg bdg-fijo">Fijo</span>`:''}
@@ -1367,8 +1370,12 @@ function renderIngresos(){
       </div>`;
     }
     if(payRowI&&payRowI.idx===idx)return`<div style="padding:5px 0;border-bottom:1px solid var(--border)"><div style="font-size:11px;font-weight:500;margin-bottom:4px">${i2.name} — ${sym}${fmtN(i2.total)}</div><div class="pay-row"><span style="font-size:10px;color:var(--text3)">Importe recibido:</span><input type="number" id="pri-val" value="${pend>0&&i2.recibido>0?i2.recibido:i2.total}" step="0.01" max="${i2.total}" onkeydown="if(event.key==='Enter')savePagoI(${idx})" autofocus><button onclick="savePagoI(${idx})">✓ Confirmar</button><button class="ibtn" onclick="payRowI=null;renderIngresos()">✕</button></div></div>`;
-    const _iRec=pend<=0; const _iBd=_iRec?'rgba(74,222,128,0.5)':'rgba(251,146,60,0.5)';
-    return`<div class="ri" style="border-left:3px solid ${_iBd};padding-left:6px;border-radius:3px"><div class="ri-l"><div class="ri-name">${i2.name}</div><div class="ri-meta"><span class="bdg ${i2.moneda==='€'?'bdg-eur':'bdg-brl'}">${i2.moneda}</span><span class="bdg bdg-acc">${i2.cuenta||'—'}</span>${i2.tipo==='fijo'?`<span class="bdg bdg-fijo">Fijo</span>`:''}${i2.valor==='variable'?`<span class="bdg bdg-acc">Variable</span>`:''}${pend>0&&i2.recibido>0?`<span style="color:var(--green)">✓${sym}${fmtN(i2.recibido)}</span><span style="color:var(--red)">✗${sym}${fmtN(pend)}</span>`:''}</div></div>
+    const _iRec=pend<=0; const _iPartial=pend>0&&i2.recibido>0;
+    const _iBd=_iRec?'rgba(74,222,128,0.5)':_iPartial?'rgba(251,191,36,0.5)':'rgba(251,146,60,0.5)';
+    const _iWm=_iRec?{t:'RECIBIDO',c:'rgba(74,222,128,0.18)'}:_iPartial?{t:'PARCIAL',c:'rgba(251,191,36,0.18)'}:{t:'PENDIENTE',c:'rgba(251,146,60,0.18)'};
+    return`<div class="ri" style="position:relative;overflow:hidden;border-left:3px solid ${_iBd};padding-left:6px;border-radius:3px">
+      <div style="position:absolute;right:6px;top:50%;transform:translateY(-50%) rotate(-8deg);font-size:11px;font-weight:800;letter-spacing:.12em;color:${_iWm.c};pointer-events:none;user-select:none;white-space:nowrap">${_iWm.t}</div>
+      <div class="ri-l"><div class="ri-name">${i2.name}</div><div class="ri-meta"><span class="bdg ${i2.moneda==='€'?'bdg-eur':'bdg-brl'}">${i2.moneda}</span><span class="bdg bdg-acc">${i2.cuenta||'—'}</span>${i2.tipo==='fijo'?`<span class="bdg bdg-fijo">Fijo</span>`:''}${i2.valor==='variable'?`<span class="bdg bdg-acc">Variable</span>`:''}${pend>0&&i2.recibido>0?`<span style="color:var(--green)">✓${sym}${fmtN(i2.recibido)}</span><span style="color:var(--red)">✗${sym}${fmtN(pend)}</span>`:''}</div></div>
       <div class="ri-r"><span style="font-size:11px;color:var(--text2);font-family:'DM Mono',monospace">${sym}${fmtN(i2.total)}</span>
         ${badgeEstado(i2.recibido,i2.total)}
         <button class="ibtn-g" onclick="payRowI={idx:${idx}};payRowG=editingI=confirmI=null;renderIngresos()" title="Ingresado">💰</button>
